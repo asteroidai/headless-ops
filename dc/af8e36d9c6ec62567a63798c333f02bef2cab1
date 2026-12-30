@@ -1,0 +1,14 @@
+test/bridge-socket.test.ts
+  h_24262eab2c3d73 50-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dcaf8e36d9c6ec62567a63798c333f02bef2cab1",
+  "prompts": {},
+  "humans": {
+    "h_24262eab2c3d73": {
+      "author": "Edward Upton <ed.upton@outlook.com>"
+    }
+  }
+}
