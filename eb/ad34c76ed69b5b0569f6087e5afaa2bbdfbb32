@@ -1,0 +1,32 @@
+package.json
+  s_c939a6d71545e0::t_22756d3a676e7a 20,24-25
+test/bridge-socket.test.ts
+  s_c939a6d71545e0::t_8115ef17444e22 1-68,70-78,80-82,84,86
+  s_110672db23f453::t_f18e04ccd3c90c 69,79,83,85,87
+pnpm-lock.yaml
+  s_c939a6d71545e0::t_1e22ad97d20248 15-16,29-31,578-586,592-595,600-603,628-629,1132-1135,1613,1616-1621,1623,1627-1628,1647-1657,1684,2171-2172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ebad34c76ed69b5b0569f6087e5afaa2bbdfbb32",
+  "prompts": {},
+  "sessions": {
+    "s_110672db23f453": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "784fcc71-e619-4fce-aaaf-2d7ba83589c4",
+        "model": "unknown"
+      },
+      "human_author": "Edward Upton <ed.upton@outlook.com>"
+    },
+    "s_c939a6d71545e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "55b911ea-ed95-4d31-bee7-b6f73da5d700",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Edward Upton <ed.upton@outlook.com>"
+    }
+  }
+}
