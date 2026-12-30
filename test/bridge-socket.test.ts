@@ -47,12 +47,19 @@ beforeAll(async () => {
     socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
     const on = sockets.push(socket) - 1;
     socket.on("error", () => undefined);
-    // An ack is one short masked text frame.
-    socket.on("data", (frame: Buffer) => {
-      if (frame[0] !== 0x81) return;
-      const mask = frame.subarray(2, 6);
-      const text = frame.subarray(6).map((byte, i) => byte ^ (mask[i % 4] ?? 0));
-      acks.push({ on, id: (JSON.parse(Buffer.from(text).toString()) as { envelope_id: string }).envelope_id });
+    // The client masks each frame and sends none over 125 bytes here. A chunk can hold a part of a frame, or a ping and an ack.
+    let bytes = Buffer.alloc(0);
+    socket.on("data", (chunk: Buffer) => {
+      bytes = Buffer.concat([bytes, chunk]);
+      for (;;) {
+        const end = 6 + ((bytes[1] ?? 0) & 127);
+        if (bytes.length < end) return;
+        const [opcode, mask, body] = [(bytes[0] ?? 0) & 15, bytes.subarray(2, 6), bytes.subarray(6, end)];
+        bytes = bytes.subarray(end);
+        if (opcode !== 1) continue;
+        const text = Buffer.from(body.map((byte, i) => byte ^ (mask[i % 4] ?? 0))).toString();
+        acks.push({ on, id: (JSON.parse(text) as { envelope_id: string }).envelope_id });
+      }
     });
     send(socket, { type: "hello" });
   });
