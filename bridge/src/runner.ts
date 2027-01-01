@@ -17,6 +17,17 @@ export class RunError extends Error {
   }
 }
 
+/** A program that exited non-zero or timed out. `stdout` is kept: `claude` prints its reason there. */
+export class ExecError extends Error {
+  readonly stdout: string;
+  readonly timedOut: boolean;
+  constructor(message: string, stdout: string, timedOut: boolean) {
+    super(message);
+    this.stdout = stdout;
+    this.timedOut = timedOut;
+  }
+}
+
 export interface Runner {
   run(prompt: string, session: string | null, title: string): Promise<Result>;
 }
@@ -83,12 +94,27 @@ export function execAgent(config: RunnerConfig, program: "claude" | "t3", args: 
       clearTimeout(timer);
       clearTimeout(killTimer);
       if (code === 0 && !timedOut) done(stdout);
-      else fail(new Error(`${program} ${timedOut ? "was stopped after the timeout" : `exited ${code}`}: ${stderr.trim() || stdout.trim()}`));
+      else fail(new ExecError(`${program} ${timedOut ? "was stopped after the timeout" : `exited ${code}`}: ${stderr.trim() || stdout.trim()}`, stdout, timedOut));
     });
     // The program can exit before it reads stdin. The close handler reports its real error.
     child.stdin.on("error", () => undefined);
     child.stdin.end(stdin);
   });
+}
+
+interface ClaudeOutput {
+  result?: string;
+  session_id?: string;
+  is_error?: boolean;
+}
+
+function parseResult(text: string): ClaudeOutput | undefined {
+  try {
+    const out: unknown = JSON.parse(text);
+    return out && typeof out === "object" ? (out as ClaudeOutput) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `claude -p --output-format json` prints one object. `--resume` continues a session. */
@@ -97,8 +123,20 @@ export function claudeRunner(config: RunnerConfig): Runner {
     async run(prompt, session) {
       const args = ["-p", "--output-format", "json", "--dangerously-skip-permissions"];
       if (session) args.push("--resume", session);
-      const out = JSON.parse(await execAgent(config, "claude", args, prompt)) as { result?: string; session_id?: string; is_error?: boolean };
-      if (out.is_error || !out.session_id) throw new Error(`claude reported an error: ${out.result ?? "no result"}`);
+      let stdout: string;
+      try {
+        stdout = await execAgent(config, "claude", args, prompt);
+      } catch (err) {
+        // `claude` exits 1 on an API error, a usage limit or an unknown model. Its JSON still holds the reason and the session.
+        if (err instanceof ExecError && !err.timedOut) {
+          const failed = parseResult(err.stdout);
+          if (failed?.is_error) throw new RunError(`claude reported an error: ${failed.result ?? "no result"}`, failed.session_id);
+        }
+        throw err;
+      }
+      const out = parseResult(stdout);
+      if (!out) throw new Error(`claude printed no JSON: ${stdout.trim()}`);
+      if (out.is_error || !out.session_id) throw new RunError(`claude reported an error: ${out.result ?? "no result"}`, out.session_id);
       return { text: out.result ?? "", session: out.session_id };
     },
   };
